@@ -13,14 +13,13 @@ permissions:
 
 jobs:
   build:
-    name: Build Android APK
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup JDK 17
+      - name: Setup Java
         uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -29,28 +28,33 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Check Project Files
-        run: |
-          echo "Checking Android project..."
-          ls -la
-          find . -maxdepth 3 \( -name "settings.gradle" -o -name "settings.gradle.kts" -o -name "build.gradle" -o -name "build.gradle.kts" -o -name "gradlew" \)
+      - name: Install Unzip
+        run: sudo apt-get update && sudo apt-get install -y unzip
 
-      - name: Grant Gradle Permission
+      - name: Extract ZIP
         run: |
-          if [ ! -f "./gradlew" ]; then
-            echo "ERROR: gradlew file not found in repository root."
+          unzip -o Vaultify-GitHub-Ready.zip -d extracted
+
+      - name: Find Gradle Project
+        run: |
+          GRADLE_FILE=$(find extracted -name gradlew -type f | head -n 1)
+          if [ -z "$GRADLE_FILE" ]; then
+            echo "ERROR: ZIP ke andar gradlew file nahi mili."
+            find extracted -maxdepth 4 -type f | head -100
             exit 1
           fi
-          chmod +x ./gradlew
+          echo "PROJECT_DIR=$(dirname "$GRADLE_FILE")" >> "$GITHUB_ENV"
 
-      - name: Build Debug APK
+      - name: Build APK
         run: |
+          cd "$PROJECT_DIR"
+          chmod +x gradlew
           ./gradlew assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Vaultify-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: extracted/**/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
